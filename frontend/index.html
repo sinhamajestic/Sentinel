@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sentinel — Demo</title>
+  <style>
+    body {
+      font-family: Inter, Arial, sans-serif;
+      background: #f3f4f6;
+      color: #111827;
+      margin: 0;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 960px;
+      margin: auto;
+    }
+    .card {
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 22px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-top: 16px;
+    }
+    .col {
+      flex: 1;
+      min-width: 320px;
+    }
+    textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      resize: vertical;
+      font-family: inherit;
+    }
+    button {
+      background: #0B63D6;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    button:hover { opacity: 0.9; }
+    .sample-buttons button {
+      margin-right: 6px;
+      margin-top: 6px;
+    }
+    .muted {
+      color: #6b7280;
+      font-size: 14px;
+    }
+    #resultArea {
+      min-height: 220px;
+      padding: 12px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      background: #f9fafb;
+    }
+    .risk-circle {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      background: #f3f4f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.05);
+      margin-right: 16px;
+    }
+    .risk-text {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    pre {
+      background: #1f2937;
+      color: #e5e7eb;
+      padding: 12px;
+      border-radius: 6px;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h2>Sentinel — Demo Wireframe</h2>
+      <p class="muted">Paste a social post or try sample inputs. Click Analyze to see the demo results.</p>
+
+      <div class="row">
+        <div class="col">
+          <label for="inputText" class="muted">Input (URL / Text)</label>
+          <textarea id="inputText" rows="6"></textarea>
+          <div>
+            <button onclick="analyze()">Analyze</button>
+          </div>
+          <div class="sample-buttons">
+            <button style="background:#ef4444" onclick="loadSample('fake')">Sample: Fake Promo</button>
+            <button style="background:#10B981" onclick="loadSample('verified')">Sample: Verified</button>
+            <button style="background:#f59e0b" onclick="loadSample('official')">Sample: Corporate Release</button>
+          </div>
+        </div>
+        <div class="col">
+          <div id="resultArea" class="muted">Results will appear here.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function analyze(){
+      const txt = document.getElementById('inputText').value || '';
+      if(!txt.trim()){ alert('Please paste text or select a sample'); return; }
+      const form = new FormData();
+      form.append('input_type', 'text');
+      form.append('input_text', txt);
+      form.append('advisor_id', txt.includes('VerifiedAdvisor') ? 'did:sentinel:abcd-1234' : '');
+
+      document.getElementById('resultArea').innerHTML = '<div class="muted">Analyzing... (demo stub)</div>';
+      try{
+        const res = await fetch('/api/analyze', { method:'POST', body: form });
+        const j = await res.json();
+        renderResult(j);
+      }catch(e){
+        document.getElementById('resultArea').innerText = 'Error: '+e.message;
+      }
+    }
+
+    function renderResult(j){
+      const area = document.getElementById('resultArea');
+      area.innerHTML = `
+        <div style="display:flex;align-items:center;margin-bottom:12px">
+          <div class="risk-circle">
+            <div style="text-align:center">
+              <div style="font-size:20px;font-weight:700">${Math.round(j.risk_score*100)}%</div>
+              <div class="muted">${j.risk_label} Risk</div>
+            </div>
+          </div>
+          <div class="risk-text">
+            <div style="font-size:16px;font-weight:600">${j.reasons[0] || ''}</div>
+            <div class="muted" style="margin-top:6px">DID Status: <strong>${j.did_status}</strong></div>
+            <div style="margin-top:8px">
+              <button onclick="verifyDid()">Verify DID</button>
+              <button onclick="verifyAnnouncement()" style="background:#f59e0b;margin-left:6px">Verify Announcement</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div style="font-weight:600;margin-bottom:6px">Evidence</div>
+          <pre>${(j.evidence && j.evidence[0] && j.evidence[0].text) || ''}</pre>
+        </div>
+      `;
+    }
+
+    async function verifyDid(){
+      const txt = document.getElementById('inputText').value || '';
+      const did = txt.includes('VerifiedAdvisor') ? 'did:sentinel:abcd-1234' : 'did:sentinel:unv-9999';
+      const form = new FormData(); form.append('advisor_id', did);
+      const res = await fetch('/api/verify/did', { method:'POST', body: form });
+      const j = await res.json();
+      alert('DID: '+j.advisor_id+'\\nStatus: '+j.status+(j.metadata?('\\nName: '+(j.metadata.name||'')):''));
+    }
+
+    async function verifyAnnouncement(){
+      const txt = document.getElementById('inputText').value || '';
+      const form = new FormData(); form.append('text', txt);
+      const res = await fetch('/api/verify/announcement', { method:'POST', body: form });
+      const j = await res.json();
+      if(j.found){
+        alert('Announcement found on ledger\\nHash: '+j.hash+'\\nIssuer: '+(j.metadata.issuer||'')); 
+      } else {
+        alert('No announcement found. Hash: '+j.hash);
+      }
+    }
+
+    function loadSample(name){
+      if(name==='fake') document.getElementById('inputText').value = 'FakeGuru promo: buy now, guaranteed 20% returns. Contact +91 99999 99999';
+      if(name==='verified') document.getElementById('inputText').value = 'VerifiedAdvisor official update: Market insights by VerifiedAdvisor';
+      if(name==='official') document.getElementById('inputText').value = 'Official release: Acme Corp official release';
+    }
+  </script>
+</body>
+</html>
